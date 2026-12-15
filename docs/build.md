@@ -1,6 +1,6 @@
 # 在 WSL 构建综合模块
 
-使用 Linux 或 WSL，实测发行版为 Arch Linux。需要 Python 3.9 或更高版本、`lpdump`、`dump.erofs` 以及支持 `--tar=f` 的 `mkfs.erofs`。用原包 ZIP 构建时，工作目录建议预留 15 GiB 空间。
+使用 Linux 或 WSL，实测发行版为 Arch Linux。需要 Python 3.9 或更高版本、`curl`、`lpdump`、`dump.erofs` 以及支持 `--tar=f` 的 `mkfs.erofs`。用原包 ZIP 构建时，工作目录建议预留 15 GiB 空间。
 
 准备一加平板 2 Pro 的 HyperOS 4.0.6.0 v4 原包，输入为含 `images/super.img` 的 ZIP 或解压目录。在仓库根目录执行以下命令，把最后一行的路径替换成实际原包路径。
 
@@ -11,16 +11,13 @@ python3 -B src/prepare-assets.py
 python3 -B src/build-module.py '/path/to/v4.zip'
 ```
 
-`prepare-assets.py` 从仓库 `downloads/` 下已发布的模块中提取三个预编译 APK 和蓝牙 JNI 库，按构建脚本中的指纹逐个核对。这四个组件以二进制形式提供。其他输入包括 `src/补丁素材/` 下的脚本、触笔固件、JAR 和策略片段。
+[素材准备脚本](../src/prepare-assets.py) 根据 [update.json](../update.json) 从 GitHub Releases 下载模块，提取并核对三个预编译 APK 和蓝牙 JNI 库。已有下载包时可执行 `python3 -B src/prepare-assets.py '/path/to/module.zip'`。触笔固件、JAR、脚本和策略片段在 [补丁素材](../src/补丁素材/) 中。
 
-`build-module.py` 调用 `patch-rom.py` 的分区读取与补丁规划逻辑，读取原包、生成模块内的只读 `apps.erofs` 并逐项回读。产物写入仓库根目录的 `Canary233-OPD2409-KSU-v1.0.5.zip`。可用以下命令与实测版本比较。
+[构建脚本](../src/build-module.py) 调用 `patch-rom.py` 的分区读取与补丁规划逻辑，生成模块内的只读 `apps.erofs` 并逐项回读。构建成功后在仓库根目录输出模块 ZIP 和 `update.json`。安装包只作为 GitHub Release 附件发布。
 
-```sh
-cmp Canary233-OPD2409-KSU-v1.0.5.zip downloads/Canary233-OPD2409-KSU-v1.0.5.zip
-```
+## 发布在线更新
 
-## 目录
-
-- [KernelSU 启动和安装脚本](../src/KernelSU模块/) 负责版本判断、挂载、启动和动作检查。
-- [补丁素材](../src/补丁素材/) 包含触笔、温控和 WLAN 逻辑。
-- [构建入口](../src/build-module.py) 生成可安装模块。构建时的校验在电脑端执行，安装包内省去了校验清单和电脑端键盘工具。
+1. 先从当前发布包准备素材。修改 [module.prop](../src/KernelSU模块/module.prop) 中的 `version` 并增加整数 `versionCode`，更新 [changelog.md](../changelog.md) 后重新构建。管理器依据 `versionCode` 判断是否有新版。
+2. 核对 ZIP 内的版本和 `update.json` 一致，将源码、清单和说明提交到同一个提交。创建与 `version` 完全相同的 Git 标签，先推送该标签。
+3. 在对应标签下创建 GitHub Release，上传生成的模块 ZIP。发布后检查清单中的 `zipUrl` 和 `changelog` 均可下载，并核对下载包。
+4. 最后推送 `main`，使管理器读到新的 [更新清单](https://raw.githubusercontent.com/Canary233/Pad4Pro_Hyperos_Bugfix/main/update.json)。保留已发布的标签和附件，保证缓存的清单仍能访问对应版本。

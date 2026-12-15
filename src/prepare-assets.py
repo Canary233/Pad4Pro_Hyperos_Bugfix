@@ -1,4 +1,6 @@
 """Recover the prebuilt Android components from the published KernelSU ZIP."""
+import argparse
+import json
 from pathlib import Path
 import runpy
 import shutil
@@ -8,10 +10,12 @@ from zipfile import ZipFile
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('package', type=Path, nargs='?', help='已下载的模块 ZIP，省略时从 GitHub Releases 下载')
+    args = parser.parse_args()
     here = Path(__file__).resolve().parent
     builder = runpy.run_path(str(here / 'build-module.py'))
     rom = builder['ROM']
-    package = here.parent / 'downloads' / builder['OUTPUT'].name
     components = {
         'AnalyticsCore-OPD2409-6.33.0-restricted.apk': ('/product' + rom['ANALYTICS_APK'], rom['ANALYTICS_FIXED_SHA']),
         'MiLinkOS4Cn-OPD2409-notification.apk': ('/product' + rom['NOTIFICATION_APK'], rom['NOTIFICATION_FIXED_SHA']),
@@ -21,6 +25,12 @@ def main():
     tmp = builder['TMP']
     tmp.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tmp) as folder:
+        package = args.package
+        if package is None:
+            feed = json.loads((here.parent / 'update.json').read_text(encoding='utf8'))
+            package = Path(folder) / 'module.zip'
+            subprocess.run(['curl', '--fail', '--location', '--retry', '2', '--proto', '=https',
+                            '--output', package, '--url', feed['zipUrl']], check=True)
         image = Path(folder) / 'apps.erofs'
         with ZipFile(package) as archive, archive.open('apps.erofs') as source, image.open('wb') as out:
             shutil.copyfileobj(source, out, 1024 * 1024)

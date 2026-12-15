@@ -1,5 +1,5 @@
 /.tmp/
-/*.zip
+*.zip
 *.img
 *.log
 __pycache__/

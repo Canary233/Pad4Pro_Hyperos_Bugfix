@@ -2,7 +2,9 @@
 """Build a KernelSU ZIP from the verified v4 ROM patch plan, without repacking images."""
 import argparse
 import io
+import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import tarfile
@@ -13,9 +15,30 @@ HERE = Path(__file__).resolve().parent
 ROM = runpy.run_path(str(HERE / 'patch-rom.py'))
 ASSETS = ROM['ASSETS']
 TMP = ROM['WORKSPACE_TMP']
-OUTPUT = HERE.parent / 'Canary233-OPD2409-KSU-v1.0.5.zip'
+MODULE_PROP = (HERE / 'KernelSU模块/module.prop').read_text(encoding='utf8').rstrip() + '\n'
+PROPS = dict(line.split('=', 1) for line in MODULE_PROP.splitlines() if line and not line.startswith('#'))
+VERSION = PROPS['version']
+if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', VERSION):
+    raise ValueError('模块版本格式应为 v主版本.次版本.修订号')
+OUTPUT = HERE.parent / f'Canary233-OPD2409-KSU-{VERSION}.zip'
 FIRMWARE = '/odm/firmware/wireless_pen/{}/cps8601_firmware.bin'
 GUARD = '/vendor/bin/thermal_guard.sh'
+
+
+def update_metadata():
+    feed = PROPS['updateJson']
+    suffix = '/main/update.json'
+    if not feed.startswith('https://raw.githubusercontent.com/') or not feed.endswith(suffix):
+        raise ValueError('updateJson 应指向 GitHub 主分支的 update.json')
+    # Pin both links to a tag so a cached feed still fetches the matching release.
+    raw = feed.removesuffix(suffix)
+    repo = raw.removeprefix('https://raw.githubusercontent.com/')
+    return {
+        'version': VERSION,
+        'versionCode': int(PROPS['versionCode']),
+        'zipUrl': f'https://github.com/{repo}/releases/download/{VERSION}/{OUTPUT.name}',
+        'changelog': f'{raw}/{VERSION}/changelog.md',
+    }
 
 
 def pen_service(data):
@@ -103,7 +126,8 @@ def collect(image, work):
         if name.endswith('.sh'):
             data = data.replace(b'/system_ext/etc/oppo-pencil/', b'/dev/opd2409_pen/')
         files['pen/' + name] = data
-    for name in ('module.prop', 'customize.sh', 'action.sh', 'early.sh', 'start.sh',
+    files['module.prop'] = MODULE_PROP.encode('utf8')
+    for name in ('customize.sh', 'action.sh', 'early.sh', 'start.sh',
                  'post-fs-data.sh', 'boot-completed.sh', 'initrc/opd2409.rc'):
         files[name] = (HERE / 'KernelSU模块' / name).read_text(encoding='utf8').rstrip().encode() + b'\n'
     return files
@@ -113,6 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='作者 v4 ZIP 或含 images/super.img 的目录')
     args = parser.parse_args()
+    metadata = update_metadata()
     TMP.mkdir(exist_ok=True)
     tempfile.tempdir = str(TMP)
     with tempfile.TemporaryDirectory(dir=TMP) as folder:
@@ -128,8 +153,11 @@ def main():
         with ZipFile(output) as archive:
             if archive.namelist() != sorted(files) or any(archive.read(k) != v for k, v in files.items()):
                 raise ValueError('ZIP 回读校验失败')
-        print(len(files), 'files', OUTPUT.name)
+        feed = work / 'update.json'
+        feed.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
         output.replace(OUTPUT)
+        feed.replace(OUTPUT.parent / feed.name)
+        print(len(files), 'files', OUTPUT.name, feed.name)
 
 
 if __name__ == '__main__':
