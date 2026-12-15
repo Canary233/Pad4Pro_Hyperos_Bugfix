@@ -1,0 +1,3 @@
+
+/dev/oppo_pencil(/.*)? u:object_r:oppo_pencil_state:s0
+/dev/oppo_pencil/address u:object_r:oppo_pencil_address:s0

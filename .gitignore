@@ -1,0 +1,7 @@
+/.tmp/
+/*.zip
+*.img
+*.log
+__pycache__/
+*.apk
+*.so

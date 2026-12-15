@@ -1,0 +1,43 @@
+on property:sys.boot_completed=1 && property:ro.boot.prjname=24924
+    mkdir /dev/oppo_pencil 0750 root shell
+    restorecon /dev/oppo_pencil
+    write /dev/oppo_pencil/address ""
+    chown shell shell /dev/oppo_pencil/address
+    chmod 0640 /dev/oppo_pencil/address
+    start oppo_pencil
+
+on property:sys.boot_completed=1 && property:ro.boot.prjname=24926
+    mkdir /dev/oppo_pencil 0750 root shell
+    restorecon /dev/oppo_pencil
+    write /dev/oppo_pencil/address ""
+    chown shell shell /dev/oppo_pencil/address
+    chmod 0640 /dev/oppo_pencil/address
+    start oppo_pencil
+
+on property:sys.oppo_pencil.address=*
+    setprop persist.bluetooth.spechid ${sys.oppo_pencil.address}
+
+service oppo_pencil /system/bin/sh /system_ext/etc/oppo-pencil/service.sh ${ro.boot.prjname}
+    class late_start
+    user root
+    group root input shell
+    capabilities
+    seclabel u:r:oppo_pencil:s0
+    disabled
+    restart_period 10
+
+service oppo_pencil_ble /system/bin/sh /system_ext/etc/oppo-pencil/ble.sh
+    class late_start
+    user shell
+    group shell net_bt net_bt_admin
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service oppo_pencil_dock /system/bin/sh /system_ext/etc/oppo-pencil/dock.sh
+    class late_start
+    user shell
+    group shell net_bt net_bt_admin
+    seclabel u:r:shell:s0
+    disabled
+    oneshot

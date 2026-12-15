@@ -1,0 +1,23 @@
+# Only a validated v4 boot sets sys.opd2409.module.
+on boot && property:sys.opd2409.module=1
+    setprop sys.opd2409.initrc 1
+
+on property:init.svc.iorapd=restarting && property:sys.opd2409.module=1
+    stop iorapd
+
+on property:init.svc.millet_monitor=restarting && property:sys.opd2409.module=1
+    stop millet_monitor
+
+service opd2409_ble /system/bin/sh /dev/opd2409_pen/ble.sh
+    user shell
+    group shell net_bt net_bt_admin
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service opd2409_dock /system/bin/sh /dev/opd2409_pen/dock.sh
+    user shell
+    group shell net_bt net_bt_admin
+    seclabel u:r:shell:s0
+    disabled
+    oneshot

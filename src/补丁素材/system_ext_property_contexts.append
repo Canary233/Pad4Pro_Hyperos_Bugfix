@@ -1,0 +1,7 @@
+
+ctl.start$oppo_pencil_ble u:object_r:oppo_pencil_ctl_prop:s0 exact string
+ctl.stop$oppo_pencil_ble u:object_r:oppo_pencil_ctl_prop:s0 exact string
+ctl.start$dt2w_fix u:object_r:oppo_pencil_ctl_prop:s0 exact string
+ctl.stop$dt2w_fix u:object_r:oppo_pencil_ctl_prop:s0 exact string
+sys.oppo_pencil.address u:object_r:oppo_pencil_ctl_prop:s0 exact string
+ctl.start$oppo_pencil_dock u:object_r:oppo_pencil_ctl_prop:s0 exact string
