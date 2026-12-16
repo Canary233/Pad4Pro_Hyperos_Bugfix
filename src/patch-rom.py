@@ -156,7 +156,8 @@ MEDIA_VOLUME_TABLE_INPUT_SHA = '700b3e3979801bc09875e948bfae489d4c488e8b17911e8d
 MEDIA_VOLUME_TABLE_FIXED_SHA = '5b47b7a84df16baaa426ab525fc4f1b2e4653de7140e935210c788c51e7667b9'
 MEDIA_VOLUME_POLICY = '/etc/audio_policy_volumes.xml'
 MEDIA_VOLUME_POLICY_INPUT_SHA = '6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7'
-MEDIA_VOLUME_POLICY_FIXED_SHA = 'e8d644312d1f8168acfc86e7f91c61fb153d372623d18b04d0f2ec7bf585a9c1'
+MEDIA_VOLUME_POLICY_PREVIOUS_SHA = 'e8d644312d1f8168acfc86e7f91c61fb153d372623d18b04d0f2ec7bf585a9c1'
+MEDIA_VOLUME_POLICY_FIXED_SHA = 'e24ee19a5770975041327927e6f523f61bfe245e9c5643f573d28143cff580af'
 
 
 class PatchError(Exception):
@@ -231,19 +232,21 @@ def patch_media_speaker(data):
     fingerprint = digest(data)
     if fingerprint == MEDIA_VOLUME_POLICY_FIXED_SHA:
         return data
-    if fingerprint != MEDIA_VOLUME_POLICY_INPUT_SHA:
+    if fingerprint not in (MEDIA_VOLUME_POLICY_INPUT_SHA, MEDIA_VOLUME_POLICY_PREVIOUS_SHA):
         raise PatchError(f'vendor:{MEDIA_VOLUME_POLICY} 已变化，需复核媒体外放曲线')
 
     # Assistant audio also uses the shared speaker reference. Override music alone.
     shared = b'''<volume stream="AUDIO_STREAM_MUSIC" deviceCategory="DEVICE_CATEGORY_SPEAKER"
                                         ref="DEFAULT_DEVICE_CATEGORY_SPEAKER_VOLUME_CURVE"/>'''
     curve = b'''<volume stream="AUDIO_STREAM_MUSIC" deviceCategory="DEVICE_CATEGORY_SPEAKER">
-        <point>1,-4800</point>
-        <point>6,-3900</point>
+        <point>1,-5400</point>
+        <point>6,-4200</point>
         <point>20,-3000</point>
         <point>60,-1700</point>
         <point>100,0</point>
     </volume>'''
+    if fingerprint == MEDIA_VOLUME_POLICY_PREVIOUS_SHA:
+        shared = curve.replace(b'1,-5400', b'1,-4800').replace(b'6,-4200', b'6,-3900')
     result = data.replace(shared, curve, 1)
     if digest(result) != MEDIA_VOLUME_POLICY_FIXED_SHA:
         raise PatchError(f'vendor:{MEDIA_VOLUME_POLICY} 媒体外放曲线修补结果指纹异常')
