@@ -42,14 +42,19 @@ def update_metadata():
 
 
 def pen_service(data):
-    # The two helpers run as shell through KernelSU initrc. Keep the panel loop shared.
+    # Share the panel monitor's timer. No extra wakeup alarm or polling process.
     edits = {
         b'oppo_pencil_ble': b'opd2409_ble',
         b'oppo_pencil_dock': b'opd2409_dock',
         b'setprop sys.oppo_pencil.address': b'setprop "$PEN_ICON_PROPERTY"',
         b'while :; do\n    if ! read -r panel_state': (
             (ASSETS / 'wifi-idle.sh').read_bytes()
+            + b'\n' + (ASSETS / 'audio-idle.sh').read_bytes()
             + b'\nwhile :; do\n    sync_wifi_idle_delay\n    if ! read -r panel_state'),
+        b'        refresh_pencil_state Off\n': (
+            b'        refresh_pencil_state Off\n        adsp_tick "$panel_state"\n'),
+        b'    note_check_at=0\n    if [ -n "$event_reader" ]': (
+            b'    adsp_tick On\n    note_check_at=0\n    if [ -n "$event_reader" ]'),
     }
     for before, after in edits.items():
         if before not in data:
