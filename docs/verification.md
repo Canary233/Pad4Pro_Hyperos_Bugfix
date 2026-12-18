@@ -2,9 +2,9 @@
 
 ## v1.0.9 移除弃用的温控适配
 
-模块构建配置已移除温控脚本、对应 SELinux 放宽和数据库重标签逻辑，同时取消依赖该脚本的 WLAN 空闲延时调节。ZIP 静态检查确认不含相关脚本、策略或 iorap 覆盖。PowerKeeper 数据库标签已在 Recovery 中恢复为 system_app_data_file，数据库 SHA-256 保持不变。设备当前在 Recovery，模块安装后的启动验证待完成。
+模块构建配置已移除温控脚本、对应 SELinux 放宽和数据库重标签逻辑，同时取消依赖该脚本的 WLAN 空闲延时调节。ZIP 静态检查确认不含相关脚本、策略或 iorap 覆盖。2026-12-18 通过 USB ADB 安装 v1.0.9 并重启，A 槽启动完成，SELinux 为 Enforcing，KernelSU 显示 v1.0.9 已启用。启动日志没有温控脚本或相关策略记录。解锁后 PowerKeeper 进程运行。通过 USB ADB 拉取数据库副本后执行只读 SQLite `quick_check`，结果为 `ok`。未观察到 `SQLITE_CANTOPEN` 或相关 AVC 拒绝。数据库当前 SELinux 标签为 `mi_perfmode_db`，日志显示 PowerKeeper 已正常绑定性能服务。
 
-v5 作者包与 v4 的 ODM 中 30 个名称涉及 Wi-Fi、MAC 或 NVRAM 的文件逐项比较，未发现哈希差异。NVRAM 服务、Wi-Fi 初始化脚本、配置文件及版本标记均相同。模块仅在检测到旧 persist 配置精确包含已知过时选项时才挂载原厂配置，串号属性也仅在系统属性为空时补入，因此 v5 新的 Wi-Fi 取址流程不会被无条件覆盖。
+v5 作者包与 v4 的 ODM 中 30 个名称涉及 Wi-Fi、MAC 或 NVRAM 的文件逐项比较，未发现哈希差异。NVRAM 服务、Wi-Fi 初始化脚本、配置文件及版本标记均相同。模块仅在检测到旧 persist 配置精确包含已知过时选项时才挂载原厂配置，串号属性也仅在系统属性为空时补入，因此 v5 新的 Wi-Fi 取址流程不会被无条件覆盖。模块升级后的 Android 实测中，`wifi_sta_factory_mac_address`、`wlan0` 与 `WifiInfo` 地址均为 `50:05:6e:4a:35:bd`，`addr_assign_type=0`，已连接网络使用设备 MAC（`useRandomizedMac=false`），DHCP 和网络连接正常。升级前快照曾读到另一地址 `2c:0d:cf:fe:30:01`，本次确认升级后的地址在当前启动中与工厂地址一致；尚未进行第二次重启以验证跨启动稳定性。
 
 ## v1.0.8 媒体外放低档
 
