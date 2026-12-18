@@ -19,11 +19,12 @@ check_rom() {
     [ "$(getprop ro.build.version.incremental)" = OS4.0.6.0.XPYCNXM ] || fail '系统版本不符'
     if [ "$1" = check ] && [ "$(getprop sys.opd2409.module)" = 1 ]; then
         variant=active
-    elif [ -e /system_ext/etc/init/oppo-pencil.rc ]; then
-        variant=v24
+    elif [ "$(getprop ro.system_ext.build.version.incremental)" = 17OS4.0.261026.224220179.QCPDCN.S ]; then
+        variant=v5
     else
-        variant=v4
-        [ ! -e /dev/iorap_dev ] || fail '内核已有 iorap 支持'
+        fail '只支持一加平板 2 Pro HyperOS 4.0.6.0 v5'
+    fi
+    if [ "$variant" = v5 ]; then
         [ "$(ls -A "$fw")" = 24926 ] || fail '笔固件目录已变化'
         [ "$(ls -A "$fw/24926")" = cps8601_firmware.bin ] || fail '笔固件内容已变化'
         for app in AnalyticsCore MiLinkOS4Cn SecurityCoreAdd; do
@@ -70,10 +71,6 @@ apply_files() {
     for file in payload/vendor/etc/seccomp_policy/*.policy payload/vendor/etc/*.xml; do
         bind_readonly "${file#payload}" vendor_configs_file
     done
-    # The port's thermal_guard_exec lacks the file_type attribute for /data.
-    /data/adb/ksud sepolicy patch 'allow thermal_guard_exec labeledfs filesystem associate'
-    chmod 0755 payload/vendor/bin/thermal_guard.sh
-    bind_readonly /vendor/bin/thermal_guard.sh thermal_guard_exec
     for app in AnalyticsCore MiLinkOS4Cn SecurityCoreAdd; do
         bind_readonly "/product/app/$app" erofs
     done
@@ -107,11 +104,6 @@ set_default() {
 
 check_rom "$1"
 [ "$1" = boot ] || exit 0
-if [ "$variant" = v24 ]; then
-    wifi_config
-    echo 'v24 已内置，跳过重复挂载与后台服务'
-    exit 0
-fi
 apply_files
 wifi_config
 set_default ro.config.media_vol_steps 150

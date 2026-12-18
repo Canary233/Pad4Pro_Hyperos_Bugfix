@@ -15,6 +15,8 @@ HERE = Path(__file__).resolve().parent
 ROM = runpy.run_path(str(HERE / 'patch-rom.py'))
 ASSETS = ROM['ASSETS']
 TMP = ROM['WORKSPACE_TMP']
+MODULE_PATCHES = ('lhdc', 'pencil', 'wifi-mac', 'about-model',
+                  'analytics-timeout', 'notification', 'media-volume', 'standby')
 MODULE_PROP = (HERE / 'KernelSU模块/module.prop').read_text(encoding='utf8').rstrip() + '\n'
 PROPS = dict(line.split('=', 1) for line in MODULE_PROP.splitlines() if line and not line.startswith('#'))
 VERSION = PROPS['version']
@@ -22,7 +24,6 @@ if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', VERSION):
     raise ValueError('模块版本格式应为 v主版本.次版本.修订号')
 OUTPUT = HERE.parent / f'Canary233-OPD2409-KSU-{VERSION}.zip'
 FIRMWARE = '/odm/firmware/wireless_pen/{}/cps8601_firmware.bin'
-GUARD = '/vendor/bin/thermal_guard.sh'
 
 
 def update_metadata():
@@ -48,9 +49,8 @@ def pen_service(data):
         b'oppo_pencil_dock': b'opd2409_dock',
         b'setprop sys.oppo_pencil.address': b'setprop "$PEN_ICON_PROPERTY"',
         b'while :; do\n    if ! read -r panel_state': (
-            (ASSETS / 'wifi-idle.sh').read_bytes()
-            + b'\n' + (ASSETS / 'audio-idle.sh').read_bytes()
-            + b'\nwhile :; do\n    sync_wifi_idle_delay\n    if ! read -r panel_state'),
+            (ASSETS / 'audio-idle.sh').read_bytes()
+            + b'\nwhile :; do\n    if ! read -r panel_state'),
         b'        refresh_pencil_state Off\n': (
             b'        refresh_pencil_state Off\n        adsp_tick "$panel_state"\n'),
         b'    note_check_at=0\n    if [ -n "$event_reader" ]': (
@@ -90,7 +90,7 @@ def build_app_image(work, assets):
 
 
 def collect(image, work):
-    changes, removed = ROM['plan_patches'](image, ROM['PATCHES'])
+    changes, removed = ROM['plan_patches'](image, MODULE_PATCHES)
     updates = {f'/{part}{path}': data for part, paths in changes.items()
                for path, data in paths.items()}
     apps = ('AnalyticsCore', 'SecurityCoreAdd', 'MiLinkOS4Cn')
@@ -100,23 +100,20 @@ def collect(image, work):
         raise ValueError('原包预编译文件列表已变化')
     mounted = {f'/product/app/{app}/{app}.apk' for app in apps}
     mounted.update(f'/vendor/etc/seccomp_policy/{name}.policy' for name in ROM['QTI_SEEK_POLICIES'])
-    mounted.update([GUARD, FIRMWARE.format(24924), '/vendor' + ROM['BT'],
+    mounted.update([FIRMWARE.format(24924), '/vendor' + ROM['BT'],
                     '/vendor' + ROM['MEDIA_VOLUME_TABLE'], '/vendor' + ROM['MEDIA_VOLUME_POLICY']])
     # RC changes are handled at runtime. No full policy files are loaded by the module.
     runtime = {'/system_ext' + path for path in ROM['PENCIL_FILES']}
     runtime.update('/system_ext/etc/selinux/' + name for name in ROM['PENCIL_POLICY'])
     runtime.update('/system_ext/etc/init/' + name + '.rc' for name in (
         'opd2409-market-name', 'opd2409-about-model',
-        'opd2409-media-volume', 'opd2409-wifi-factory-mac', 'init.milletmonitor', 'init.launch_boost'))
-    runtime.add('/vendor/etc/selinux/vendor_sepolicy.cil')
-    image_only = {'/vendor/etc/init/hw/init.qcom.rc', '/vendor/etc/init/hw/init.qti.ufs.rc'}
-    difference = updates.keys() ^ (mounted | runtime | image_only)
+        'opd2409-media-volume', 'opd2409-wifi-factory-mac', 'init.milletmonitor'))
+    difference = updates.keys() ^ (mounted | runtime)
     if difference:
         raise ValueError(f'需要 v4 原包或重新适配差异 {sorted(difference)}')
 
     active = {path: updates[path] for path in mounted}
     active[FIRMWARE.format(24926)] = image.cat('odm', FIRMWARE.format(24926).removeprefix('/odm'))
-    active[GUARD] = (ASSETS / 'thermal_guard.sh').read_bytes()
     apps = {path: data for path, data in active.items()
             if path.startswith(('/product/app/', '/vendor/btfix/'))}
     files = {'payload' + path: data for path, data in active.items() if path not in apps}

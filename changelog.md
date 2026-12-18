@@ -1,3 +1,12 @@
+# v1.0.9 · 移除弃用的温控服务适配
+
+适用于 OPPO Pad4 Pro，HyperOS 4.0.6.0 一加平板 2 Pro 移植包 v5。
+
+- 移除已弃用的 thermal_guard 脚本挂载、SELinux 放宽和数据库重标签，避免 PowerKeeper 数据库使用无效安全标签。
+- 保留高通服务与 Millet 修复，移除依赖已弃用温控脚本的 WLAN 空闲延时调节。
+
+安装完成后请重启平板。
+
 # v1.0.8 · 调低媒体外放最低音量
 
 适用于 OPPO Pad4 Pro，HyperOS 4.0.6.0 一加平板 2 Pro 移植包 v4。

@@ -1,6 +1,6 @@
 # OPPO Pad4 Pro · HyperOS 4 适配模块
 
-适用于 OPPO Pad4 Pro（OPD2409）运行一加平板 2 Pro 的 **HyperOS 4.0.6.0 v4** 移植包。
+适用于 OPPO Pad4 Pro（OPD2409）运行一加平板 2 Pro 的 **HyperOS 4.0.6.0 v5** 移植包。
 
 **[下载 KernelSU 模块](https://github.com/Canary233/Pad4Pro_Hyperos_Bugfix/releases/latest)**
 
@@ -16,7 +16,7 @@
 | 音频待机 | 灭屏持续空闲时，检测扬声器通道残留和音频 DSP 时钟占用，确认异常后重启音频服务。 |
 | 跨设备通知 | 修复设备发现及接收通知的应用选择。 |
 | 应用商店 | 缩短 Analytics 请求超时导致的下载等待。 |
-| 待机 | 减少服务反复重启和后台轮询，按亮灭屏状态调整 WLAN 省电参数。 |
+| 待机 | 减少高通服务和 Millet 反复重启，降低触笔后台轮询。 |
 
 ## 安装与更新
 

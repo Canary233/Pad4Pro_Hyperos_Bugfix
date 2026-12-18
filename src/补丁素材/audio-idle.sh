@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Sourced by the v4 panel monitor. Check only after the existing timer wakes.
+# Sourced by the panel monitor. Check only after the existing timer wakes.
 adsp_next=0
 adsp_candidate=
 adsp_cooldown=0

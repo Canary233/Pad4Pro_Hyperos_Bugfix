@@ -49,7 +49,7 @@ if [ "$(getprop sys.opd2409.module)" = 1 ]; then
     if [ "$(getprop sys.opd2409.initrc)" != 1 ]; then
         echo '未检测到 initrc。请检查 KernelSU 早期加载并完整重启。'
     fi
-    for file in payload/vendor/bin/thermal_guard.sh payload/vendor/etc/seccomp_policy/*.policy \
+    for file in payload/vendor/etc/seccomp_policy/*.policy \
                 payload/vendor/etc/*.xml payload/odm/firmware/wireless_pen/*/*.bin; do
         if [ ! "$file" -ef "${file#payload}" ]; then
             echo "挂载异常 ${file#payload}"
@@ -73,5 +73,5 @@ fi
 check_wifi
 echo "媒体档数 $(getprop ro.config.media_vol_steps)"
 echo "关于本机 $(getprop ro.miui.cust_model)"
-echo "Millet $(getprop init.svc.millet_monitor)  iorapd $(getprop init.svc.iorapd)"
+echo "Millet $(getprop init.svc.millet_monitor)"
 exit "$failed"

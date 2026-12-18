@@ -1,7 +1,7 @@
 id=canary233_opd2409
 name=OPPO Pad 4 Pro · HyperOS 4 综合修复
-version=v1.0.8
-versionCode=10008
+version=v1.0.9
+versionCode=10009
 author=Canary233
-description=OPPO Pad4Pro适配，当前适配版本v4
+description=OPPO Pad4Pro适配，当前适配版本v5
 updateJson=https://raw.githubusercontent.com/Canary233/Pad4Pro_Hyperos_Bugfix/main/update.json

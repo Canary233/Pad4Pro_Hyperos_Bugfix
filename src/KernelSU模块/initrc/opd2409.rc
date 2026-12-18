@@ -2,9 +2,6 @@
 on boot && property:sys.opd2409.module=1
     setprop sys.opd2409.initrc 1
 
-on property:init.svc.iorapd=restarting && property:sys.opd2409.module=1
-    stop iorapd
-
 on property:init.svc.millet_monitor=restarting && property:sys.opd2409.module=1
     stop millet_monitor
 

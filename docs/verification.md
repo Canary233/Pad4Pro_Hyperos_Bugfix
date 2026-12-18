@@ -1,5 +1,11 @@
 # OPPO Pad4 Pro 实机测试
 
+## v1.0.9 移除弃用的温控适配
+
+模块构建配置已移除温控脚本、对应 SELinux 放宽和数据库重标签逻辑，同时取消依赖该脚本的 WLAN 空闲延时调节。ZIP 静态检查确认不含相关脚本、策略或 iorap 覆盖。PowerKeeper 数据库标签已在 Recovery 中恢复为 system_app_data_file，数据库 SHA-256 保持不变。设备当前在 Recovery，模块安装后的启动验证待完成。
+
+v5 作者包与 v4 的 ODM 中 30 个名称涉及 Wi-Fi、MAC 或 NVRAM 的文件逐项比较，未发现哈希差异。NVRAM 服务、Wi-Fi 初始化脚本、配置文件及版本标记均相同。模块仅在检测到旧 persist 配置精确包含已知过时选项时才挂载原厂配置，串号属性也仅在系统属性为空时补入，因此 v5 新的 Wi-Fi 取址流程不会被无条件覆盖。
+
 ## v1.0.8 媒体外放低档
 
 2026-12-16，OPD2409、一加 v4。KernelSU 安装成功，音频空闲时挂载候选模块中的 audio_policy_volumes.xml，重启 audioserver 后核对运行曲线。完整重启后的加载待复测。

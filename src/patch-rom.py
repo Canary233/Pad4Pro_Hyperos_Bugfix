@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parent
 WORKSPACE_TMP = HERE.parent / '.tmp'
 ASSETS = HERE / '补丁素材'
 PATCHES = ('lhdc', 'pencil', 'wifi-mac',
-           'iorap', 'qti-debug', 'about-model', 'analytics-timeout',
-           'notification', 'media-volume', 'standby', 'wifi-runtime-pm')
+           'qti-debug', 'about-model', 'analytics-timeout',
+           'notification', 'media-volume', 'standby')
 QTI_SEEK_POLICIES = {
     'qesdksec': '75a2eac23f4475e6da6bcd7c1e6dadc867f43b43331a8d0d6d8d25164299a206',
     'qsap_qapeservice': '59053f383d0d5bbedd4945bf31c381b2f6b9da21ac6b946e1fa0f8a0a90e2a00',
@@ -125,20 +125,6 @@ PENCIL_POLICY_BASE = (
     'dda37316c4f91d691a62c7ef3e5adb9638d68ad417793f7c42123cf55411ea7c',
 )
 LEGACY_DISPLAY_RC_SHA = '3d371235eeab6e1dcb445c953e43483bdb7819b194c752e0c9c47787aa8e1378'
-WIFI_PM_NODE = (b'/devices/platform/soc/1c00000.pcie/pci0000:00/0000:00:00.0/'
-                b'0000:01:00.0/power/autosuspend_delay_ms')
-V21_WIFI_CONTEXT = (b'\n(genfscon sysfs "' + WIFI_PM_NODE + b'" (u object_r sysfs_power ((s0) (s0))))\n')
-V21_WIFI_RC = (b'on property:ro.boot.prjname=24924 && property:sys.boot_completed=1 && '
-              b'property:wlan.driver.status=ok && property:wifi.active.interface=wlan0\n'
-              b'    write /sys' + WIFI_PM_NODE + b' 200\n')
-WIFI_IDLE_POLICY = (
-    b'\n(type vendor_sysfs_opd2409_wifi_idle)\n'
-    b'(roletype object_r vendor_sysfs_opd2409_wifi_idle)\n'
-    b'(typeattributeset fs_type (vendor_sysfs_opd2409_wifi_idle))\n'
-    b'(typeattributeset sysfs_type (vendor_sysfs_opd2409_wifi_idle))\n'
-    b'(genfscon sysfs "' + WIFI_PM_NODE + b'" (u object_r vendor_sysfs_opd2409_wifi_idle ((s0) (s0))))\n'
-    b'(allow thermal_guard vendor_sysfs_opd2409_wifi_idle (file (read open getattr write)))\n'
-)
 WIFI_RC = b'''on post-fs-data && property:ro.boot.prjname=24924 && property:vendor.oplus.caihong.serialno= && property:ro.boot.serialno=*
     setprop vendor.oplus.caihong.serialno ${ro.boot.serialno}
 '''
@@ -344,45 +330,6 @@ def plan_patches(image, selected):
                      'c4f01393bea227d42b14342a2b9736acae5111c968bc60dcea37094d646f943d',
                      b'    onrestart setprop sys.millet.monitor 2\n', b'    oneshot\n')
 
-    if 'standby' in selected or 'wifi-runtime-pm' in selected:
-        path = '/bin/thermal_guard.sh'
-        current = image.cat('vendor', path)
-        guard = checked_asset('thermal_guard.sh',
-                              '6efbd5313ec7f04d474f204916babfa721e0ab06bcd6c29e38ce02310f49bfb3')
-        idle = checked_asset('wifi-idle.sh',
-                             '0a784e6349bf81e54faefccbec76aa1381030f31f72770b8affdb9e4a9ba85e6')
-        combined = guard.replace(b'POLICY_KEY=\nLASTB=', idle + b'POLICY_KEY=\nLASTB=')
-        combined = combined.replace(b'  # bouncing', b'  sync_wifi_idle_delay\n  # bouncing')
-        if current not in (guard, combined):
-            match('vendor', path, '61296a667ee67e99f810c5742f744f3bfdb99b01892a7dd44f2d5e75b0392ee2')
-        match('vendor', '/etc/thermal_guard/policy.conf',
-              '214640a6ec9230bd89b6e40397347b9fc59455eed0d39903b29b59408c3b8905')
-        if current != combined:
-            target = combined if 'wifi-runtime-pm' in selected else guard
-            if current != target:
-                add('vendor', path, target)
-
-    if 'wifi-runtime-pm' in selected:
-        # ueventd loads the board's persist copy. Retire only the unused v20 edit.
-        path = '/etc/wifi/peach_v2/WCNSS_qcom_cfg.ini'
-        config = image.cat('vendor', path)
-        if digest(config) == '1d98b29fb7bc2f2725d05d02e69439ccb02322600f1829c6d8ba94ac27b87995':
-            add('vendor', path, config.replace(b'gRuntimePMDelay=200\n', b'gRuntimePMDelay=500\n'))
-        elif digest(config) != '86362c47167eaaf7c1f46a034193b7a9774b3332723fe3088bf69770acef7b92':
-            raise PatchError('Wi-Fi 驱动配置已变化，请核对 PCIe 设备及休眠参数')
-        rc = '/etc/init/opd2409-wifi-runtime-pm.rc'
-        previous = image.cat('system_ext', rc, optional=True)
-        if previous is not None:
-            if previous != V21_WIFI_RC:
-                raise PatchError('已有其他 Wi-Fi 电源配置，请先核对')
-            remove['system_ext'].add(rc)
-        path = '/etc/selinux/vendor_sepolicy.cil'
-        policy = image.cat('vendor', path)
-        if digest(policy.removesuffix(WIFI_IDLE_POLICY)) != '74e2cb5b99deaeb38b944067e0364b32fde5542f06da01b0aacb71650b75a888':
-            raise PatchError('Wi-Fi 空闲电源节点的 vendor 策略基线变化')
-        if not policy.endswith(WIFI_IDLE_POLICY):
-            add('vendor', path, policy + WIFI_IDLE_POLICY)
-
     # Only retire our own legacy device-name override when updating an old image.
     display_rc = '/etc/init/opd2409-wireless-display.rc'
     previous = image.cat('system_ext', display_rc, optional=True)
@@ -532,7 +479,6 @@ def plan_patches(image, selected):
             current = old
             if path == LHDC_SYSTEM_EXT_POLICY:
                 current = current.removesuffix(LHDC_SYSTEM_EXT_POLICY_APPEND)
-                current = current.removesuffix(V21_WIFI_CONTEXT)
             if current.endswith(suffix):
                 continue
             previous = suffix.removesuffix(PENCIL_DOCK_PROPERTY)
@@ -551,15 +497,6 @@ def plan_patches(image, selected):
             raise PatchError('wifi-mac: 需确认 init 可以写入 OPPO vendor 属性')
         add_rc('opd2409-wifi-factory-mac.rc', WIFI_RC)
 
-    if 'iorap' in selected:
-        edit_rc('system_ext', '/etc/init/init.launch_boost.rc',
-                ('fc8952d3a009c795dced757f865e4629969b9c8ad1696cd9fa7b7c776d211002',), (
-                    (b'service iorapd /system_ext/bin/iorapd\n    class main\n',
-                     b'service iorapd /system_ext/bin/iorapd\n    class main\n    disabled\n'),
-                    (b'on property:persist.sys.stability.PrereadEnable=true\n',
-                     b'on property:persist.sys.stability.PrereadEnable=true && property:ro.boot.prjname=24926\n'),
-                ))
-
     if 'qti-debug' in selected:
         if image.cat('vendor', '/bin/init.qti.ufs.debug.sh', optional=True) is None:
             edit_rc('vendor', '/etc/init/hw/init.qti.ufs.rc',
@@ -575,13 +512,6 @@ def plan_patches(image, selected):
                     ), (
                         (b'    start qti-testscripts\n', b'    # qti-testscripts script is absent in this build.\n'),
                     ))
-
-    if 'wifi-runtime-pm' in selected:
-        path = LHDC_SYSTEM_EXT_POLICY
-        policy = changes.get('system_ext', {}).get(path, image.cat('system_ext', path))
-        current = policy.removesuffix(LHDC_SYSTEM_EXT_POLICY_APPEND)
-        if current.endswith(V21_WIFI_CONTEXT):
-            add('system_ext', path, current.removesuffix(V21_WIFI_CONTEXT) + policy[len(current):])
 
     return changes, remove
 
