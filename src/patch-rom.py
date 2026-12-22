@@ -19,7 +19,7 @@ WORKSPACE_TMP = HERE.parent / '.tmp'
 ASSETS = HERE / '补丁素材'
 PATCHES = ('lhdc', 'pencil', 'wifi-mac',
            'qti-debug', 'about-model', 'analytics-timeout',
-           'notification', 'media-volume', 'standby')
+           'notification', 'standby')
 QTI_SEEK_POLICIES = {
     'qesdksec': '75a2eac23f4475e6da6bcd7c1e6dadc867f43b43331a8d0d6d8d25164299a206',
     'qsap_qapeservice': '59053f383d0d5bbedd4945bf31c381b2f6b9da21ac6b946e1fa0f8a0a90e2a00',
@@ -134,18 +134,6 @@ ABOUT_MODEL_RC = b'''on post-fs-data && property:ro.boot.prjname=24924 && proper
 MARKET_NAME_RC = b'''on early-init && property:ro.boot.prjname=24924 && property:ro.product.marketname=
     setprop ro.product.marketname "OPPO Pad4 Pro"
 '''
-MEDIA_VOLUME_RC = b'''on early-init && property:ro.boot.prjname=24924 && property:ro.config.media_vol_steps=
-    setprop ro.config.media_vol_steps 150
-'''
-MEDIA_VOLUME_TABLE = '/etc/default_volume_tables.xml'
-MEDIA_VOLUME_TABLE_INPUT_SHA = '700b3e3979801bc09875e948bfae489d4c488e8b17911e8dcc2eebbfd17bb4ec'
-MEDIA_VOLUME_TABLE_FIXED_SHA = '5b47b7a84df16baaa426ab525fc4f1b2e4653de7140e935210c788c51e7667b9'
-MEDIA_VOLUME_POLICY = '/etc/audio_policy_volumes.xml'
-MEDIA_VOLUME_POLICY_INPUT_SHA = '6732440a6237e80159e71cd4b861d94b9aed6908070a43786f9e216bfbb3f2c7'
-MEDIA_VOLUME_POLICY_PREVIOUS_SHA = 'e8d644312d1f8168acfc86e7f91c61fb153d372623d18b04d0f2ec7bf585a9c1'
-MEDIA_VOLUME_POLICY_FIXED_SHA = 'e24ee19a5770975041327927e6f523f61bfe245e9c5643f573d28143cff580af'
-
-
 class PatchError(Exception):
     pass
 
@@ -181,62 +169,6 @@ def require_workspace_metadata():
         raise PatchError(f'WSL 工作区无法保存 Linux 文件元数据：{error}') from error
     finally:
         path.unlink(missing_ok=True)
-
-
-def patch_media_volume_tables(data):
-    if digest(data) == MEDIA_VOLUME_TABLE_FIXED_SHA:
-        return data
-    if digest(data) != MEDIA_VOLUME_TABLE_INPUT_SHA:
-        raise PatchError(f'vendor:{MEDIA_VOLUME_TABLE} 的 SHA-256 已变化，需重新适配')
-
-    for name in ('DEFAULT_MEDIA_VOLUME_CURVE', 'DEFAULT_DEVICE_CATEGORY_SPEAKER_VOLUME_CURVE'):
-        marker = f'<reference name="{name}">'.encode()
-        if data.count(marker) != 1:
-            raise PatchError(f'vendor:{MEDIA_VOLUME_TABLE} 缺少唯一曲线 {name}')
-        start = data.index(marker)
-        end = data.find(b'</reference>', start)
-        if end < 0:
-            raise PatchError(f'vendor:{MEDIA_VOLUME_TABLE} 曲线 {name} 未闭合')
-        block = data[start:end]
-        old_points = (b'<point>1,-5800</point>', b'<point>20,-4000</point>')
-        if any(block.count(point) != 1 for point in old_points):
-            raise PatchError(f'vendor:{MEDIA_VOLUME_TABLE} 曲线 {name} 的低音量控制点已变化')
-        newline = b'\r\n' if b'\r\n' in block else b'\n'
-        block = block.replace(old_points[0], b'<point>1,-3600</point>')
-        block = block.replace(
-            old_points[1],
-            b'<point>6,-3300</point>' + newline + b'        <point>20,-3000</point>',
-        )
-        data = data[:start] + block + data[end:]
-
-    if digest(data) != MEDIA_VOLUME_TABLE_FIXED_SHA:
-        raise PatchError(f'vendor:{MEDIA_VOLUME_TABLE} 曲线修补结果指纹异常')
-    return data
-
-
-def patch_media_speaker(data):
-    fingerprint = digest(data)
-    if fingerprint == MEDIA_VOLUME_POLICY_FIXED_SHA:
-        return data
-    if fingerprint not in (MEDIA_VOLUME_POLICY_INPUT_SHA, MEDIA_VOLUME_POLICY_PREVIOUS_SHA):
-        raise PatchError(f'vendor:{MEDIA_VOLUME_POLICY} 已变化，需复核媒体外放曲线')
-
-    # Assistant audio also uses the shared speaker reference. Override music alone.
-    shared = b'''<volume stream="AUDIO_STREAM_MUSIC" deviceCategory="DEVICE_CATEGORY_SPEAKER"
-                                        ref="DEFAULT_DEVICE_CATEGORY_SPEAKER_VOLUME_CURVE"/>'''
-    curve = b'''<volume stream="AUDIO_STREAM_MUSIC" deviceCategory="DEVICE_CATEGORY_SPEAKER">
-        <point>1,-5400</point>
-        <point>6,-4200</point>
-        <point>20,-3000</point>
-        <point>60,-1700</point>
-        <point>100,0</point>
-    </volume>'''
-    if fingerprint == MEDIA_VOLUME_POLICY_PREVIOUS_SHA:
-        shared = curve.replace(b'1,-5400', b'1,-4800').replace(b'6,-4200', b'6,-3900')
-    result = data.replace(shared, curve, 1)
-    if digest(result) != MEDIA_VOLUME_POLICY_FIXED_SHA:
-        raise PatchError(f'vendor:{MEDIA_VOLUME_POLICY} 媒体外放曲线修补结果指纹异常')
-    return result
 
 
 def checked_asset(name, expected):
@@ -326,9 +258,6 @@ def plan_patches(image, selected):
         for name, baseline in QTI_SEEK_POLICIES.items():
             replace_line('vendor', f'/etc/seccomp_policy/{name}.policy', baseline,
                          b'pread64: 1\n', b'pread64: 1\nlseek: 1\n')
-        replace_line('system_ext', '/etc/init/init.milletmonitor.rc',
-                     'c4f01393bea227d42b14342a2b9736acae5111c968bc60dcea37094d646f943d',
-                     b'    onrestart setprop sys.millet.monitor 2\n', b'    oneshot\n')
 
     # Only retire our own legacy device-name override when updating an old image.
     display_rc = '/etc/init/opd2409-wireless-display.rc'
@@ -339,24 +268,6 @@ def plan_patches(image, selected):
     if 'about-model' in selected:
         add_rc('opd2409-about-model.rc', ABOUT_MODEL_RC)
         add_rc('opd2409-market-name.rc', MARKET_NAME_RC)
-
-    if 'media-volume' in selected:
-        for part, path in (('system', '/system/build.prop'), ('system_ext', '/etc/build.prop'),
-                           ('product', '/etc/build.prop'), ('vendor', '/build.prop'),
-                           ('odm', '/etc/build.prop')):
-            props = image.cat(part, path)
-            values = re.findall(rb'^ro\.config\.media_vol_steps=(.*)$', props, re.M)
-            if any(value.strip() != b'150' for value in values):
-                raise PatchError(f'media-volume: {part}:{path} 已指定媒体音量档数，需复核新版音量范围')
-        add_rc('opd2409-media-volume.rc', MEDIA_VOLUME_RC)
-        old_tables = image.cat('vendor', MEDIA_VOLUME_TABLE)
-        new_tables = patch_media_volume_tables(old_tables)
-        if new_tables != old_tables:
-            add('vendor', MEDIA_VOLUME_TABLE, new_tables)
-        old_policy = image.cat('vendor', MEDIA_VOLUME_POLICY)
-        new_policy = patch_media_speaker(old_policy)
-        if new_policy != old_policy:
-            add('vendor', MEDIA_VOLUME_POLICY, new_policy)
 
     if 'analytics-timeout' in selected:
         apk = checked_asset('AnalyticsCore-OPD2409-6.33.0-restricted.apk', ANALYTICS_FIXED_SHA)

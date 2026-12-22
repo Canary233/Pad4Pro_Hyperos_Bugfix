@@ -68,7 +68,7 @@ apply_files() {
     [ -b "$loop" ] || fail '无法分配只读循环设备'
     "$BB" mount -t erofs -o ro,nodev,nosuid "$loop" "$apps"
     bind_readonly /vendor/btfix/libbluetooth_jni.so erofs
-    for file in payload/vendor/etc/seccomp_policy/*.policy payload/vendor/etc/*.xml; do
+    for file in payload/vendor/etc/seccomp_policy/*.policy; do
         bind_readonly "${file#payload}" vendor_configs_file
     done
     for app in AnalyticsCore MiLinkOS4Cn SecurityCoreAdd; do
@@ -106,7 +106,6 @@ check_rom "$1"
 [ "$1" = boot ] || exit 0
 apply_files
 wifi_config
-set_default ro.config.media_vol_steps 150
 set_default ro.miui.cust_model 'OPPO Pad4 Pro'
 set_default ro.product.marketname 'OPPO Pad4 Pro'
 set_default vendor.oplus.caihong.serialno "$(getprop ro.boot.serialno)"
