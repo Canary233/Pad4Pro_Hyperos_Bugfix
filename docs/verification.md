@@ -1,4 +1,19 @@
-# OPPO Pad4 Pro 实机测试
+# v1.0.11 启动脚本回归修复
+
+首次 v1.0.10 重启验证发现，移除媒体音量 XML 后启动脚本仍遍历旧 XML 通配符，导致后续挂载提前退出。已移除该通配符并保留 seccomp 策略遍历，重新构建 v1.0.11。
+
+# v1.0.10 移除已由 v5 原包提供的修复
+
+禁用 v1.0.9 及独立验证模块后，在作者 v5.1 原包上通过 USB ADB 完整重启。ro.config.media_vol_steps 为 150，dumpsys audio 的 STREAM_MUSIC 最大档数为 150，确认媒体音量无需模块覆盖。
+
+原包的 millet_monitor 启动后保持同一 PID 4359，约 57 秒观察期间状态为 running，没有出现 MILLET_EPOLL、failed to create socket 或 netlink 31 错误。确认 v5 原包已经处理 Millet，模块移除了 init.milletmonitor.rc 的 oneshot 修改和 stop millet_monitor initrc 规则。
+
+模块仍保留三个高通服务的 lseek seccomp 兼容修复。
+
+# OPPO Pad4 Pro 实机测试## v1.0.11 拆分独立 LHDC 模块
+
+综合模块不再挂载 Bluetooth JNI。独立模块 `canary233_opd2409_lhdc` 负责 LHDC v5 软件编码，构建脚本生成 `Canary233-OPD2409-LHDC-v1.0.0.zip`。安装与耳机协商复测待完成。
+
 
 ## v1.0.9 移除弃用的温控适配
 

@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 ROM = runpy.run_path(str(HERE / 'patch-rom.py'))
 ASSETS = ROM['ASSETS']
 TMP = ROM['WORKSPACE_TMP']
-MODULE_PATCHES = ('lhdc', 'pencil', 'wifi-mac', 'about-model',
-                  'analytics-timeout', 'notification', 'media-volume', 'standby')
+MODULE_PATCHES = ('pencil', 'wifi-mac', 'about-model',
+                  'analytics-timeout', 'notification', 'standby')
 MODULE_PROP = (HERE / 'KernelSU模块/module.prop').read_text(encoding='utf8').rstrip() + '\n'
 PROPS = dict(line.split('=', 1) for line in MODULE_PROP.splitlines() if line and not line.startswith('#'))
 VERSION = PROPS['version']
@@ -100,14 +100,13 @@ def collect(image, work):
         raise ValueError('原包预编译文件列表已变化')
     mounted = {f'/product/app/{app}/{app}.apk' for app in apps}
     mounted.update(f'/vendor/etc/seccomp_policy/{name}.policy' for name in ROM['QTI_SEEK_POLICIES'])
-    mounted.update([FIRMWARE.format(24924), '/vendor' + ROM['BT'],
-                    '/vendor' + ROM['MEDIA_VOLUME_TABLE'], '/vendor' + ROM['MEDIA_VOLUME_POLICY']])
+    mounted.update([FIRMWARE.format(24924)])
     # RC changes are handled at runtime. No full policy files are loaded by the module.
     runtime = {'/system_ext' + path for path in ROM['PENCIL_FILES']}
     runtime.update('/system_ext/etc/selinux/' + name for name in ROM['PENCIL_POLICY'])
     runtime.update('/system_ext/etc/init/' + name + '.rc' for name in (
         'opd2409-market-name', 'opd2409-about-model',
-        'opd2409-media-volume', 'opd2409-wifi-factory-mac', 'init.milletmonitor'))
+        'opd2409-wifi-factory-mac'))
     difference = updates.keys() ^ (mounted | runtime)
     if difference:
         raise ValueError(f'需要 v4 原包或重新适配差异 {sorted(difference)}')
@@ -115,7 +114,7 @@ def collect(image, work):
     active = {path: updates[path] for path in mounted}
     active[FIRMWARE.format(24926)] = image.cat('odm', FIRMWARE.format(24926).removeprefix('/odm'))
     apps = {path: data for path, data in active.items()
-            if path.startswith(('/product/app/', '/vendor/btfix/'))}
+            if path.startswith('/product/app/')}
     files = {'payload' + path: data for path, data in active.items() if path not in apps}
     files['apps.erofs'] = build_app_image(work, apps)
     files['skip_mount'] = b''
