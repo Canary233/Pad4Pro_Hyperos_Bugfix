@@ -1,0 +1,7 @@
+id=canary233_opd2409_lhdc
+name=OPPO Pad 4 Pro · LHDC v5 修复
+version=v1.0.0
+versionCode=10000
+author=Canary233
+description=OPPO Pad4Pro适配，独立恢复LHDC v5软件编码
+updateJson=https://raw.githubusercontent.com/Canary233/Pad4Pro_Hyperos_Bugfix/main/lhdc-update.json
